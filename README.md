@@ -1,20 +1,20 @@
 # phionyx-eval
 
-> LLM-as-judge primitive (eval-side) for Phionyx runtime-evidence chains. Score a (claim, evidence) pair under a rubric; produce a signed Judgment envelope; verify the chain end-to-end. The caller supplies the LLM client — there is no hard dependency on any provider SDK.
+> LLM-as-judge primitive (eval-side) for Phionyx runtime-evidence chains. Score a (claim, evidence) pair under a rubric; produce a hash-chained Judgment envelope (optionally signed). The caller supplies the LLM client — there is no hard dependency on any provider SDK.
 
 ## Status
 
-**v0.1.0a1 — alpha.** This is an **eval-side adapter** in the Phionyx portfolio (it carries its own version line, independent of the engine and the evidence format it composes with). It is published to the public [`halvrenofviryel/phionyx-eval`](https://github.com/halvrenofviryel/phionyx-eval) repo.
+**v0.1.0a2 — alpha.** This is an **eval-side adapter** in the Phionyx portfolio (it carries its own version line, independent of the engine and the evidence format it composes with). It is published to the public [`halvrenofviryel/phionyx-eval`](https://github.com/halvrenofviryel/phionyx-eval) repo.
 
 ### Where this sits in the Phionyx stack
 
 | Component | Repo / package | Role | Version |
 |---|---|---|---|
-| **Engine** | `phionyx-core` | Deterministic runtime (46-block pipeline, audit chain) | v0.9.0 |
+| **Engine** | `phionyx-core` | Deterministic runtime (46-block pipeline, audit chain) | v0.9.1 |
 | **Evidence format** | `ai-runtime-evidence-protocol` | AI Runtime Evidence Protocol (AIREP) — a vendor-neutral, experimental open format for a per-decision AI decision receipt | v0.1 (experimental) |
 | **This package** | `phionyx-eval` (adapter) | Eval-side LLM-as-judge for claim/evidence pairs | **v0.1.0a2** |
 
-`phionyx-eval` is an adapter, not the engine or the evidence format. It produces a `JudgmentEnvelope` — a signed, hash-chained record of one judgment — which sits alongside the AIREP decision records emitted by the Phionyx runtime.
+`phionyx-eval` is an adapter, not the engine or the evidence format. It produces a `JudgmentEnvelope` — a hash-chained record of one judgment (optionally signed) — which sits alongside the RGE runtime-evidence records emitted by the Phionyx runtime (no AIREP-conformance claim).
 
 ## What this package is
 
@@ -23,7 +23,7 @@ A small eval-side toolkit:
 - **`LLMClient`** — Protocol surface (`complete(prompt: str) -> str`). Plug in Anthropic SDK, OpenAI SDK, LiteLLM, an HTTP wrapper, or a mock.
 - **`Rubric`** — Pydantic model for a scoring rubric: criteria, integer scale, normalised pass threshold. Four canonical Phionyx rubrics ship by default.
 - **`LLMAsJudge`** — judges one (claim, evidence) pair under a rubric. Produces a `Judgment` with per-criterion scores, an aggregate normalised score, a deterministic verdict (pass / fail / uncertain), and the model's overall rationale.
-- **`build_judgment_envelope`** — wraps a `Judgment` in a signed, hash-chained envelope. Mirrors the audit-chain pattern used by `phionyx-langchain-langgraph` and `phionyx-mcp-server`.
+- **`build_judgment_envelope`** — wraps a `Judgment` in a hash-chained envelope (optionally signed; the default demo signer is public-keyed HMAC — replay-grade, not authenticity-grade). Mirrors the audit-chain pattern used by `phionyx-langchain-langgraph` and `phionyx-mcp-server`.
 
 ## What this package is NOT
 
@@ -63,7 +63,7 @@ verdict = judge.judge(
 )
 print(verdict.verdict, verdict.aggregate_score)
 
-# Wrap the judgment in a signed envelope for the audit chain:
+# Wrap the judgment in a hash-chained envelope for the audit chain:
 envelope = build_judgment_envelope(
     judgment=verdict,
     package_version=__version__,
@@ -85,7 +85,7 @@ All four use a 0–5 integer scale per criterion. Caller-authored rubrics work t
 
 ## Verdict derivation
 
-Verdicts are deterministic, not LLM-emitted:
+The final pass/fail derivation is deterministic given the parsed per-criterion scores (the scores themselves remain model-dependent):
 
 1. Average the per-criterion integer scores.
 2. Normalise into [0, 1] against `(scale_max - scale_min)`.
@@ -158,7 +158,7 @@ The four built-in rubrics implement Phionyx's cross-domain evidence baseline. Th
 
 An AIREP record names *what happened* in a decision — its `claim`, the `evidence` cited, the `output`, and the `integrity` hash chain that ties them together. This package names *how* a judge grades the evidence quality behind one of those claims. The two compose: a judge can run `EVIDENCE_COVERAGE_RUBRIC` over the `claim`/`evidence` pair carried in an AIREP record to grade whether the claim is actually supported by the evidence cited.
 
-The Phionyx **Reasoned Governance Envelope (RGE)** is developed alongside AIREP — a conformant projection between the two is **not implemented** (measured 2026-08-06: AIREP's own reference verifier rejects an RGE envelope handed to it directly) — maturing by conforming to the format. AIREP is an experimental, proposed open format with no conformant producer yet; it is not a ratified standard.
+The Phionyx **Reasoned Governance Envelope (RGE)** is developed alongside AIREP — a conformant projection between the two is **not implemented** (measured 2026-08-06: AIREP's own reference verifier rejects an RGE envelope handed to it directly) — maturing by conforming to the format. AIREP is an experimental, proposed open format, not a ratified standard. AIREP v0.2.0-beta.1 was published on 9 September 2026 as an experimental prerelease: it ships a first-party Python producer for Decision, Control, Execution and Effect artifacts, runnable lifecycle examples and structured reconciliation; the v0.1 line remains frozen and supported. External implementation results are version- and role-specific — an independently authored producer measured against frozen v0.1.2, and an independently implemented consumer/verifier measured against an earlier v0.2 handoff — and they do not establish same-beta producer-to-consumer interoperability.
 
 ## License
 
