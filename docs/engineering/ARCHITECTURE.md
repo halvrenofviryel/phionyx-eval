@@ -1,6 +1,6 @@
 # phionyx-eval — engineering architecture
 
-Private consolidation inspection: 27 November 2026. Existing normative and
+Source consolidation inspection: 27 November 2026. Existing normative and
 historical documents retain their versions; this is a current developer map.
 
 Alpha eval-side LLM-as-judge/importer toolkit v0.1.0a2. It records model-origin scores and deterministic rubric aggregation, not scientific truth.
